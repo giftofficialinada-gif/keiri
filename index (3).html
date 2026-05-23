@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>経費計算ツール 2026年度</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F7F6F2;--surface:#FFFFFF;--surface2:#F0EFE9;--border:#E0DED6;
+  --text:#1A1917;--text2:#6B6860;--text3:#9E9C96;
+  --green:#1D9E75;--green-bg:#E1F5EE;
+  --red:#D85A30;--red-bg:#FAECE7;
+  --blue:#2563EB;--blue-bg:#EFF6FF;
+  --purple:#7C3AED;
+  --amber:#B45309;--amber-bg:#FFFBEB;
+  --radius:10px;--radius-lg:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6;}
+
+header{background:var(--text);color:#fff;padding:0 2rem;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.logo{font-family:'DM Mono',monospace;font-size:15px;font-weight:500;letter-spacing:.04em;}
+.logo span{color:#A3E4C8;}
+.header-sub{font-size:11px;color:rgba(255,255,255,.4);font-family:'DM Mono',monospace;}
+
+.container{max-width:1000px;margin:0 auto;padding:1.5rem;}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.5rem;}
+@media(max-width:680px){.metrics{grid-template-columns:repeat(2,1fr);}}
+.mc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.1rem;position:relative;overflow:hidden;}
+.mc::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.mc.inc::before{background:var(--green);}
+.mc.exp::before{background:var(--red);}
+.mc.prf::before{background:var(--purple);}
+.mc.tax::before{background:var(--blue);}
+.mc .lbl{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;letter-spacing:.05em;text-transform:uppercase;margin-bottom:5px;}
+.mc .val{font-family:'DM Mono',monospace;font-size:20px;font-weight:500;}
+.mc.inc .val{color:var(--green);}
+.mc.exp .val{color:var(--red);}
+.mc.prf .val{color:var(--purple);}
+.mc.tax .val{color:var(--blue);}
+
+/* SHEETS BANNER */
+.sheets-banner{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.2rem;margin-bottom:1.2rem;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.sheets-icon{width:28px;height:28px;flex-shrink:0;}
+.sb-text{flex:1;min-width:180px;}
+.sb-text strong{font-size:13px;font-weight:700;display:block;margin-bottom:1px;}
+.sb-text span{font-size:12px;color:var(--text3);}
+.sb-url{display:flex;gap:8px;align-items:center;flex:2;min-width:240px;}
+.sb-url input{flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;font-size:11px;}
+.sb-url input:focus{outline:none;border-color:var(--text);background:#fff;}
+.sync-st{font-size:11px;font-family:'DM Mono',monospace;display:flex;align-items:center;gap:5px;white-space:nowrap;}
+.sync-st.ok{color:var(--green);}
+.sync-st.err{color:var(--red);}
+.sync-st.loading{color:var(--text3);}
+
+/* FILTERS */
+.filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:.9rem 1.2rem;margin-bottom:1.2rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.filter-bar label{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;letter-spacing:.04em;}
+.filter-bar select,.filter-bar input[type=text]{padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:12px;font-family:'Noto Sans JP',sans-serif;}
+.filter-bar select:focus,.filter-bar input:focus{outline:none;border-color:var(--text);background:#fff;}
+.category-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.8rem;}
+.cat-badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:all .15s;}
+.cat-badge.active{font-weight:700;}
+
+/* TABS */
+.tabs{display:flex;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:4px;margin-bottom:1.2rem;overflow-x:auto;}
+.tab{flex:1;min-width:75px;padding:7px 10px;border:none;background:none;border-radius:7px;cursor:pointer;font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;color:var(--text2);display:flex;align-items:center;justify-content:center;gap:5px;transition:all .15s;white-space:nowrap;}
+.tab svg{width:14px;height:14px;flex-shrink:0;}
+.tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1);}
+.section{display:none;}.section.active{display:block;}
+
+/* CARD */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.3rem;margin-bottom:1.1rem;}
+.card-title{font-size:14px;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:8px;}
+.card-title svg{width:15px;height:15px;color:var(--text2);flex-shrink:0;}
+.card-title .count{font-size:11px;font-family:'DM Mono',monospace;color:var(--text3);font-weight:400;margin-left:4px;}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:130px 1fr 150px auto;gap:8px;align-items:end;}
+@media(max-width:580px){.form-grid{grid-template-columns:1fr 1fr;}.form-grid button{grid-column:span 2;}}
+.field{display:flex;flex-direction:column;gap:3px;}
+.field label{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;letter-spacing:.04em;}
+input[type=text],input[type=number],input[type=date],select,textarea{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:'Noto Sans JP',sans-serif;font-size:13px;width:100%;transition:border-color .15s;-webkit-appearance:none;}
+input:focus,select:focus{outline:none;border-color:var(--text);background:#fff;}
+
+/* BUTTONS */
+.btn{padding:7px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all .12s;}
+.btn svg{width:13px;height:13px;}
+.btn:hover{background:var(--surface2);}
+.btn:active{transform:scale(.98);}
+.btn-primary{background:var(--text);color:#fff;border-color:var(--text);}
+.btn-primary:hover{background:#333;}
+.btn-sm{padding:4px 9px;font-size:11px;}
+.btn-danger{color:var(--red);border-color:#f5c4b3;}
+.btn-danger:hover{background:var(--red-bg);}
+.btn-success{background:var(--green);color:#fff;border-color:var(--green);}
+.btn-success:hover{background:#0F6E56;}
+.btn-sheets{background:#1a73e8;color:#fff;border-color:#1a73e8;}
+.btn-sheets:hover{background:#1557b0;}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{text-align:left;padding:7px 10px;font-size:11px;font-weight:500;color:var(--text3);font-family:'DM Mono',monospace;letter-spacing:.05em;border-bottom:1px solid var(--border);text-transform:uppercase;white-space:nowrap;}
+tbody td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:var(--bg);}
+.td-amt{font-family:'DM Mono',monospace;font-size:13px;text-align:right;}
+.empty-state{text-align:center;color:var(--text3);padding:2.5rem 1rem;font-size:13px;}
+
+/* CATEGORY PILL */
+.cat-pill{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:500;white-space:nowrap;}
+.badge-sheets{display:inline-block;padding:1px 5px;border-radius:3px;font-size:10px;background:#e8f0fe;color:#1a73e8;font-family:'DM Mono',monospace;margin-left:4px;}
+
+/* CATEGORY CHART */
+.cat-chart{display:flex;flex-direction:column;gap:8px;margin-top:.5rem;}
+.cat-row{display:flex;align-items:center;gap:10px;}
+.cat-row .cat-name{font-size:12px;color:var(--text2);width:110px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cat-row .bar-wrap{flex:1;height:10px;background:var(--surface2);border-radius:5px;overflow:hidden;}
+.cat-row .bar-fill{height:100%;border-radius:5px;transition:width .4s;}
+.cat-row .cat-amt{font-size:11px;font-family:'DM Mono',monospace;color:var(--text2);min-width:70px;text-align:right;}
+
+/* OCR */
+.drop-zone{border:2px dashed var(--border);border-radius:var(--radius-lg);padding:2rem 1rem;text-align:center;cursor:pointer;transition:all .2s;position:relative;margin-bottom:1rem;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--text);background:var(--bg);}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-icon{font-size:32px;margin-bottom:6px;}
+.drop-zone p{font-size:13px;color:var(--text2);margin-bottom:3px;}
+.drop-zone small{font-size:11px;color:var(--text3);}
+.ocr-result-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.1rem;margin-bottom:1rem;}
+.ocr-result-label{font-size:11px;color:var(--green);font-family:'DM Mono',monospace;margin-bottom:8px;display:flex;align-items:center;gap:5px;}
+.ocr-fields{display:grid;grid-template-columns:150px 1fr 140px;gap:8px;margin-bottom:10px;}
+@media(max-width:480px){.ocr-fields{grid-template-columns:1fr;}}
+.preview-img{max-width:180px;max-height:160px;border-radius:var(--radius);border:1px solid var(--border);object-fit:contain;display:block;margin-bottom:.8rem;}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--text);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:5px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* TAX */
+.tax-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1.2rem;}
+@media(max-width:480px){.tax-controls{grid-template-columns:1fr;}}
+.tax-breakdown{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.tax-row{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px;}
+.tax-row:last-child{border-bottom:none;}
+.tax-row.total{background:var(--text);color:#fff;font-weight:700;font-size:14px;}
+.tax-row.sec-hdr{background:var(--surface2);font-size:10px;font-weight:700;color:var(--text3);font-family:'DM Mono',monospace;letter-spacing:.06em;text-transform:uppercase;padding:5px 14px;}
+.tax-val{font-family:'DM Mono',monospace;font-size:13px;}
+.deduct{color:var(--red);}
+.note-box{background:var(--blue-bg);border:1px solid #BFDBFE;border-radius:var(--radius);padding:9px 13px;font-size:12px;color:#1D4ED8;margin-top:.8rem;line-height:1.8;}
+
+/* SETUP */
+.setup-step{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start;}
+.step-num{width:22px;height:22px;border-radius:50%;background:var(--text);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;}
+.step-body{flex:1;font-size:13px;color:var(--text2);line-height:1.7;}
+.step-body strong{color:var(--text);}
+.code-block{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;font-family:'DM Mono',monospace;font-size:12px;margin-top:6px;color:var(--text2);line-height:1.8;word-break:break-all;}
+code{background:var(--surface2);padding:1px 5px;border-radius:4px;font-family:'DM Mono',monospace;font-size:12px;}
+
+/* TOAST */
+#toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:9px 18px;border-radius:30px;font-size:13px;font-weight:500;opacity:0;transition:opacity .2s;pointer-events:none;z-index:200;white-space:nowrap;}
+#toast.show{opacity:1;}
+
+/* MONTH TABS */
+.month-tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:1rem;}
+.month-btn{padding:4px 10px;border:1px solid var(--border);border-radius:20px;font-size:12px;cursor:pointer;background:var(--surface);color:var(--text2);transition:all .12s;}
+.month-btn.active{background:var(--text);color:#fff;border-color:var(--text);}
+.month-btn:hover:not(.active){background:var(--surface2);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">KAIKEI<span>.</span>TOOL</div>
+  <div class="header-sub">個人事業主向け 経理計算ツール</div>
+</header>
+
+<div class="container">
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="mc inc"><div class="lbl">売上合計</div><div class="val" id="m-income">¥0</div></div>
+    <div class="mc exp"><div class="lbl">経費合計</div><div class="val" id="m-expense">¥0</div></div>
+    <div class="mc prf"><div class="lbl">利益（所得）</div><div class="val" id="m-profit">¥0</div></div>
+    <div class="mc tax"><div class="lbl">概算税額</div><div class="val" id="m-tax">¥0</div></div>
+  </div>
+
+  <!-- SHEETS BANNER -->
+  <div class="sheets-banner">
+    <svg class="sheets-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+      <path fill="#43a047" d="M37 45H11a2 2 0 0 1-2-2V5c0-1.1.9-2 2-2h18l10 10v30a2 2 0 0 1-2 2z"/>
+      <path fill="#c8e6c9" d="M29 3l10 10H29z"/>
+      <path fill="#fff" d="M15 23h18v2H15zm0 4h18v2H15zm0 4h12v2H15z"/>
+    </svg>
+    <div class="sb-text">
+      <strong>Google スプレッドシート連携</strong>
+      <span>ボタンを押すと全月分を一括読み込みします</span>
+    </div>
+    <div class="sb-url" style="flex:0 0 auto">
+      <button class="btn btn-sheets" onclick="fetchFromSheets()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        スプレッドシートから読み込む
+      </button>
+    </div>
+    <div class="sync-st" id="sync-status"></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('expense')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>経費
+    </button>
+    <button class="tab" onclick="switchTab('income')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>売上
+    </button>
+    <button class="tab" onclick="switchTab('analysis')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>分析
+    </button>
+    <button class="tab" onclick="switchTab('ocr')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>領収書
+    </button>
+    <button class="tab" onclick="switchTab('tax')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>税金
+    </button>
+    <button class="tab" onclick="switchTab('setup')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>設定
+    </button>
+  </div>
+
+  <!-- EXPENSE -->
+  <div id="sec-expense" class="section active">
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        経費を手動追加
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>日付</label><input type="date" id="e-date"></div>
+        <div class="field"><label>内容</label><input type="text" id="e-desc" placeholder="例：交通費、通信費など"></div>
+        <div class="field"><label>金額（円）</label><input type="number" id="e-amount" placeholder="0" min="0"></div>
+        <button class="btn btn-primary" onclick="addExpense()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>追加
+        </button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/></svg>
+        経費一覧
+        <span class="count" id="exp-count"></span>
+      </div>
+      <!-- フィルター -->
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:.8rem;">
+        <div class="field" style="flex:0 0 auto;">
+          <label>月で絞り込み</label>
+          <select id="exp-month-filter" onchange="renderAll()">
+            <option value="">全月</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1;min-width:150px;">
+          <label>キーワード検索</label>
+          <input type="text" id="exp-search" placeholder="経費名・種別で検索" oninput="renderAll()">
+        </div>
+      </div>
+      <div id="cat-filter-badges" class="category-badges"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>日付</th><th>経費名</th><th>種別</th><th style="text-align:right">金額</th><th></th></tr></thead>
+          <tbody id="expense-list"><tr><td colspan="5" class="empty-state">データがありません</td></tr></tbody>
+        </table>
+      </div>
+      <div id="exp-total-row" style="display:flex;justify-content:flex-end;padding:10px 10px 0;font-family:'DM Mono',monospace;font-size:13px;color:var(--text2)"></div>
+    </div>
+  </div>
+
+  <!-- INCOME -->
+  <div id="sec-income" class="section">
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        売上を手動追加
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>日付</label><input type="date" id="i-date"></div>
+        <div class="field"><label>内容</label><input type="text" id="i-desc" placeholder="例：コンサルティング料"></div>
+        <div class="field"><label>金額（円）</label><input type="number" id="i-amount" placeholder="0" min="0"></div>
+        <button class="btn btn-primary" onclick="addIncome()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>追加
+        </button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/></svg>
+        売上一覧
+        <span class="count" id="inc-count"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>日付</th><th>内容</th><th style="text-align:right">金額</th><th></th></tr></thead>
+          <tbody id="income-list"><tr><td colspan="4" class="empty-state">データがありません</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANALYSIS -->
+  <div id="sec-analysis" class="section">
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        経費種別の内訳
+      </div>
+      <div id="cat-chart" class="cat-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        月別集計
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>月</th><th style="text-align:right">売上</th><th style="text-align:right">経費</th><th style="text-align:right">利益</th></tr></thead>
+          <tbody id="monthly-table"><tr><td colspan="4" class="empty-state">データがありません</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- OCR -->
+  <div id="sec-ocr" class="section">
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        領収書・レシートをAI読取
+      </div>
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" accept="image/*" id="ocr-file" onchange="handleOCR(event)">
+        <div class="drop-icon">📷</div>
+        <p>写真を選択、またはドラッグ＆ドロップ</p>
+        <small>JPG・PNG対応 ／ AIが日付・金額・内容を自動読取</small>
+      </div>
+      <div id="ocr-status" style="display:none;font-size:13px;color:var(--text2);margin-bottom:.8rem"><span class="spinner"></span>読み取り中…</div>
+      <img id="ocr-preview" class="preview-img" style="display:none" alt="プレビュー">
+      <div id="ocr-result-area" style="display:none">
+        <div class="ocr-result-box">
+          <div class="ocr-result-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>AI読取完了 — 内容を確認して追加</div>
+          <div class="ocr-fields">
+            <div class="field"><label>日付</label><input type="date" id="ocr-date"></div>
+            <div class="field"><label>内容</label><input type="text" id="ocr-desc"></div>
+            <div class="field"><label>金額（円）</label><input type="number" id="ocr-amount" min="0"></div>
+          </div>
+          <button class="btn btn-success" onclick="addFromOCR()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13"><polyline points="20 6 9 17 4 12"/></svg>
+            この内容で経費に追加
+          </button>
+        </div>
+      </div>
+      <div id="ocr-error" style="display:none;color:var(--red);font-size:13px;padding:8px 0;"></div>
+    </div>
+  </div>
+
+  <!-- TAX -->
+  <div id="sec-tax" class="section">
+    <div class="card">
+      <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>控除の設定</div>
+      <div class="tax-controls">
+        <div class="field"><label>青色申告控除</label>
+          <select id="aoki" onchange="updateMetrics()">
+            <option value="650000">65万円控除（電子申告・e-Tax）</option>
+            <option value="550000">55万円控除（複式簿記・紙申告）</option>
+            <option value="100000">10万円控除（簡易帳簿）</option>
+            <option value="0">白色申告（控除なし）</option>
+          </select>
+        </div>
+        <div class="field"><label>基礎控除</label>
+          <select id="kiso" onchange="updateMetrics()">
+            <option value="480000">48万円（合計所得 2,400万円以下）</option>
+            <option value="320000">32万円（合計所得 2,400〜2,450万円）</option>
+            <option value="160000">16万円（合計所得 2,450〜2,500万円）</option>
+            <option value="0">0円（合計所得 2,500万円超）</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/></svg>税金の内訳（概算）</div>
+      <div class="tax-breakdown">
+        <div class="tax-row sec-hdr">収支</div>
+        <div class="tax-row"><span>売上合計</span><span class="tax-val" id="t-income">¥0</span></div>
+        <div class="tax-row"><span>経費合計</span><span class="tax-val deduct" id="t-expense">−¥0</span></div>
+        <div class="tax-row sec-hdr">控除</div>
+        <div class="tax-row"><span>青色申告控除</span><span class="tax-val deduct" id="t-aoki">−¥0</span></div>
+        <div class="tax-row"><span>基礎控除</span><span class="tax-val deduct" id="t-kiso">−¥0</span></div>
+        <div class="tax-row" style="background:var(--surface2);font-weight:700"><span>課税所得</span><span class="tax-val" id="t-taxable">¥0</span></div>
+        <div class="tax-row sec-hdr">税額</div>
+        <div class="tax-row"><span>所得税（累進課税）</span><span class="tax-val" id="t-incometax">¥0</span></div>
+        <div class="tax-row"><span>復興特別所得税（2.1%）</span><span class="tax-val" id="t-fukko">¥0</span></div>
+        <div class="tax-row"><span>個人事業税（290万控除後 × 5%）</span><span class="tax-val" id="t-jigyo">¥0</span></div>
+        <div class="tax-row"><span>住民税（目安 10%）</span><span class="tax-val" id="t-jumin">¥0</span></div>
+        <div class="tax-row total"><span>税額合計（概算）</span><span class="tax-val" id="t-total">¥0</span></div>
+      </div>
+      <div class="note-box">⚠ 社会保険料控除・扶養控除・医療費控除などは含まれていません。正確な税額は税理士にご相談ください。</div>
+    </div>
+  </div>
+
+  <!-- SETUP -->
+  <div id="sec-setup" class="section">
+    <div class="card">
+      <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Google スプレッドシート 接続手順</div>
+      <div class="setup-step"><div class="step-num">1</div><div class="step-body"><strong>Apps Scriptを開く</strong><br>スプレッドシートのメニュー「拡張機能」→「Apps Script」をクリック</div></div>
+      <div class="setup-step"><div class="step-num">2</div><div class="step-body"><strong>コードを貼り付ける</strong><br>一緒にダウンロードした <code>apps_script.gs</code> の内容を全部コピーして貼り付ける（既存コードは削除）</div></div>
+      <div class="setup-step"><div class="step-num">3</div><div class="step-body"><strong>シート名の設定を確認する</strong><br>あなたのスプレッドシートは「1月分」「2月分」…という名前なので、設定変更は不要です。<br>列の順番（A:経費名、B:種別、C:日付、D:金額）も一致しています。
+        <div class="code-block">const SHEET_PATTERN = /^\d{1,2}月分$/;  ← このままでOK<br>const COL_DATE = 3;   ← C列（日付）<br>const COL_AMOUNT = 4; ← D列（利用料）<br>const COL_INCOME = 7; ← G列（給与）も自動読込</div>
+      </div></div>
+      <div class="setup-step"><div class="step-num">4</div><div class="step-body"><strong>ウェブアプリとしてデプロイ</strong><br>「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」、実行「自分」、アクセス「全員」→「デプロイ」</div></div>
+      <div class="setup-step"><div class="step-num">5</div><div class="step-body"><strong>URLをコピーしてツールに貼り付ける</strong><br>発行された URL（<code>https://script.google.com/macros/s/.../exec</code>）をこのツール上部の入力欄に貼り付けて「読み込む」をクリック</div></div>
+      <div class="note-box" style="margin-top:.8rem">💡 <strong>承認ダイアログが出た場合：</strong>「許可する」をクリック → Googleアカウントを選択 → 「詳細」→「安全ではないページに移動」→「許可」の順に進めてください。</div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────
+let incomes = [], expenses = [];
+let selectedCat = ''; // カテゴリフィルター
+const today = new Date().toISOString().split('T')[0];
+document.getElementById('i-date').value = today;
+document.getElementById('e-date').value = today;
+
+// カテゴリカラーマップ
+const CAT_COLORS = {
+  'システム代': '#1a73e8',
+  '印刷代':     '#e65100',
+  '駐車場代':   '#5c6bc0',
+  'ガソリン代': '#f57c00',
+  '飲食代':     '#c62828',
+  'その他':     '#546e7a',
+};
+function getCatColor(cat) {
+  return CAT_COLORS[cat] || '#6B6860';
+}
+function getCatBg(cat) {
+  const hex = getCatColor(cat);
+  return hex + '22';
+}
+
+// ── FORMAT ─────────────────────────────────────────
+function fmt(n) { return '¥' + Math.round(n).toLocaleString('ja-JP'); }
+function fmtD(n) { return '−¥' + Math.round(n).toLocaleString('ja-JP'); }
+
+// ── TOAST ──────────────────────────────────────────
+let toastTm;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTm); toastTm = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── TABS ───────────────────────────────────────────
+function switchTab(t) {
+  ['expense','income','analysis','ocr','tax','setup'].forEach((n,i) => {
+    document.querySelectorAll('.tab')[i].classList.toggle('active', n === t);
+  });
+  document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+  document.getElementById('sec-' + t).classList.add('active');
+  if (t === 'analysis') renderAnalysis();
+}
+
+// ── SHEETS FETCH ───────────────────────────────────
+function fetchFromSheets() {
+  const st = document.getElementById('sync-status');
+  st.className = 'sync-st loading';
+  st.innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:1.5px"></span> 読み込み中…';
+
+  // google.script.run でサーバー側のgetData()を直接呼ぶ（CORS不要）
+  google.script.run
+    .withSuccessHandler(function(result) {
+      if (!result || !result.ok) {
+        st.className = 'sync-st err';
+        st.textContent = '✗ データ形式エラー';
+        return;
+      }
+      incomes = []; expenses = [];
+      const expArr = result.expenses || [];
+      const incArr = result.incomes  || [];
+
+      expArr.forEach(function(row) {
+        expenses.push({ date: row.date||today, desc: row.desc||'', category: row.category||'', amount: parseFloat(row.amount)||0, fromSheets: true, sheet: row.sheet||'' });
+      });
+      incArr.forEach(function(row) {
+        incomes.push({ date: row.date||today, desc: row.desc||'', amount: parseFloat(row.amount)||0, fromSheets: true, sheet: row.sheet||'' });
+      });
+
+      updateMonthFilter();
+      renderAll();
+      st.className = 'sync-st ok';
+      st.innerHTML = '✓ ' + (expArr.length + incArr.length) + '件 読み込み完了';
+      toast('✓ ' + expArr.length + '件の経費、' + incArr.length + '件の売上を読み込みました');
+      if (expArr.length > 0) switchTab('expense');
+    })
+    .withFailureHandler(function(err) {
+      st.className = 'sync-st err';
+      st.textContent = '✗ ' + (err.message || '読み込み失敗');
+      toast('⚠ 読み込み失敗');
+    })
+    .getData();
+}
+
+// ── MONTH FILTER ───────────────────────────────────
+function updateMonthFilter() {
+  const months = [...new Set(expenses.map(e => e.date ? e.date.slice(0,7) : ''))].filter(Boolean).sort();
+  const sel = document.getElementById('exp-month-filter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全月</option>' + months.map(m => `<option value="${m}" ${m===cur?'selected':''}>${m.replace('-','年')}月</option>`).join('');
+}
+
+// ── CATEGORY FILTER ────────────────────────────────
+function renderCatBadges() {
+  const cats = [...new Set(expenses.map(e => e.category).filter(Boolean))];
+  const container = document.getElementById('cat-filter-badges');
+  if (!cats.length) { container.innerHTML = ''; return; }
+  container.innerHTML =
+    `<button class="cat-badge ${selectedCat===''?'active':''}" onclick="setCat('')" style="background:${selectedCat===''?'var(--text)':'var(--surface2)'};color:${selectedCat===''?'#fff':'var(--text2)'};border-color:var(--border)">すべて</button>` +
+    cats.map(c => {
+      const isActive = selectedCat === c;
+      return `<button class="cat-badge ${isActive?'active':''}" onclick="setCat('${c}')"
+        style="background:${isActive?getCatColor(c):getCatBg(c)};color:${isActive?'#fff':getCatColor(c)};border-color:${getCatColor(c)}40">${c}</button>`;
+    }).join('');
+}
+function setCat(c) { selectedCat = c; renderAll(); }
+
+// ── ADD ────────────────────────────────────────────
+function addIncome() {
+  const date = document.getElementById('i-date').value;
+  const desc = document.getElementById('i-desc').value.trim();
+  const amount = parseFloat(document.getElementById('i-amount').value) || 0;
+  if (!desc || amount <= 0) { alert('内容と金額を入力してください'); return; }
+  incomes.push({ date, desc, amount });
+  document.getElementById('i-desc').value = ''; document.getElementById('i-amount').value = '';
+  renderAll(); toast('✓ 売上を追加しました');
+}
+function addExpense() {
+  const date = document.getElementById('e-date').value;
+  const desc = document.getElementById('e-desc').value.trim();
+  const amount = parseFloat(document.getElementById('e-amount').value) || 0;
+  if (!desc || amount <= 0) { alert('内容と金額を入力してください'); return; }
+  expenses.push({ date, desc, category: '', amount });
+  document.getElementById('e-desc').value = ''; document.getElementById('e-amount').value = '';
+  renderAll(); toast('✓ 経費を追加しました');
+}
+function deleteIncome(i)  { incomes.splice(i,1);  renderAll(); toast('削除しました'); }
+function deleteExpense(i) { expenses.splice(i,1); renderAll(); toast('削除しました'); }
+
+// ── RENDER ─────────────────────────────────────────
+function getFilteredExpenses() {
+  const monthF  = document.getElementById('exp-month-filter').value;
+  const searchF = (document.getElementById('exp-search').value || '').toLowerCase();
+  return expenses.filter((e, i) => {
+    if (monthF && !(e.date||'').startsWith(monthF)) return false;
+    if (selectedCat && e.category !== selectedCat) return false;
+    if (searchF && !(e.desc+e.category).toLowerCase().includes(searchF)) return false;
+    return true;
+  });
+}
+
+function renderExpenses() {
+  const filtered = getFilteredExpenses();
+  const tbody = document.getElementById('expense-list');
+  document.getElementById('exp-count').textContent = '— ' + filtered.length + '件';
+  if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-state">データがありません</td></tr>'; document.getElementById('exp-total-row').textContent=''; return; }
+
+  tbody.innerHTML = filtered.map((r) => {
+    // 元のindexを取得
+    const realIdx = expenses.indexOf(r);
+    const catStyle = r.category ? `background:${getCatBg(r.category)};color:${getCatColor(r.category)}` : 'background:var(--surface2);color:var(--text3)';
+    return `<tr>
+      <td style="color:var(--text2);font-family:'DM Mono',monospace;font-size:11px;white-space:nowrap">${r.date}</td>
+      <td>${r.desc}${r.fromSheets?'<span class="badge-sheets">Sheets</span>':''}</td>
+      <td>${r.category?`<span class="cat-pill" style="${catStyle}">${r.category}</span>`:''}</td>
+      <td class="td-amt">${fmt(r.amount)}</td>
+      <td><button class="btn btn-sm btn-danger" onclick="deleteExpense(${realIdx})">削除</button></td>
+    </tr>`;
+  }).join('');
+
+  const total = filtered.reduce((s,r) => s+r.amount, 0);
+  document.getElementById('exp-total-row').textContent = '表示中合計：' + fmt(total);
+}
+
+function renderIncomes() {
+  const tbody = document.getElementById('income-list');
+  document.getElementById('inc-count').textContent = '— ' + incomes.length + '件';
+  if (!incomes.length) { tbody.innerHTML = '<tr><td colspan="4" class="empty-state">データがありません</td></tr>'; return; }
+  tbody.innerHTML = incomes.map((r, i) => `<tr>
+    <td style="color:var(--text2);font-family:'DM Mono',monospace;font-size:11px">${r.date}</td>
+    <td>${r.desc}${r.fromSheets?'<span class="badge-sheets">Sheets</span>':''}</td>
+    <td class="td-amt">${fmt(r.amount)}</td>
+    <td><button class="btn btn-sm btn-danger" onclick="deleteIncome(${i})">削除</button></td>
+  </tr>`).join('');
+}
+
+function renderAnalysis() {
+  // カテゴリ別集計
+  const catMap = {};
+  expenses.forEach(e => {
+    const c = e.category || 'その他';
+    catMap[c] = (catMap[c]||0) + e.amount;
+  });
+  const sorted = Object.entries(catMap).sort((a,b) => b[1]-a[1]);
+  const max = sorted[0]?.[1] || 1;
+  const chart = document.getElementById('cat-chart');
+  if (!sorted.length) { chart.innerHTML = '<p style="color:var(--text3);font-size:13px;text-align:center;padding:1.5rem 0">データがありません</p>'; }
+  else {
+    chart.innerHTML = sorted.map(([cat, amt]) => `
+      <div class="cat-row">
+        <div class="cat-name">${cat}</div>
+        <div class="bar-wrap"><div class="bar-fill" style="width:${Math.round(amt/max*100)}%;background:${getCatColor(cat)}"></div></div>
+        <div class="cat-amt">${fmt(amt)}</div>
+      </div>`).join('');
+  }
+
+  // 月別集計
+  const monthMap = {};
+  expenses.forEach(e => { const m = (e.date||'').slice(0,7); if(m){ if(!monthMap[m]) monthMap[m]={inc:0,exp:0}; monthMap[m].exp += e.amount; }});
+  incomes.forEach(r  => { const m = (r.date||'').slice(0,7); if(m){ if(!monthMap[m]) monthMap[m]={inc:0,exp:0}; monthMap[m].inc += r.amount; }});
+  const months = Object.keys(monthMap).sort();
+  const mt = document.getElementById('monthly-table');
+  if (!months.length) { mt.innerHTML = '<tr><td colspan="4" class="empty-state">データがありません</td></tr>'; return; }
+  mt.innerHTML = months.map(m => {
+    const d = monthMap[m];
+    const profit = d.inc - d.exp;
+    const pColor = profit >= 0 ? 'var(--green)' : 'var(--red)';
+    return `<tr>
+      <td style="font-weight:500">${m.replace('-','年')}月</td>
+      <td class="td-amt" style="color:var(--green)">${fmt(d.inc)}</td>
+      <td class="td-amt" style="color:var(--red)">${fmt(d.exp)}</td>
+      <td class="td-amt" style="color:${pColor};font-weight:500">${fmt(profit)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── TAX ────────────────────────────────────────────
+function calcIncomeTax(t) {
+  if (t<=0) return 0;
+  const b = [[1950000,.05,0],[3300000,.10,97500],[6950000,.20,427500],[9000000,.23,636000],[18000000,.33,1536000],[40000000,.40,2796000],[Infinity,.45,4796000]];
+  for (const [lim,rate,ded] of b) if (t<=lim) return Math.floor(t*rate-ded);
+}
+
+function updateMetrics() {
+  const ti = incomes.reduce((s,r)  => s+r.amount, 0);
+  const te = expenses.reduce((s,r) => s+r.amount, 0);
+  const profit = Math.max(0, ti-te);
+  const aoki = parseInt(document.getElementById('aoki').value);
+  const kiso = parseInt(document.getElementById('kiso').value);
+  const taxable = Math.max(0, profit-aoki-kiso);
+  const incTax = calcIncomeTax(taxable);
+  const fukko = Math.floor(incTax*.021);
+  const jiyoTax = profit>2900000 ? Math.floor((profit-2900000)*.05) : 0;
+  const juminTax = Math.floor(taxable*.10);
+  const totalTax = incTax+fukko+jiyoTax+juminTax;
+
+  document.getElementById('m-income').textContent  = fmt(ti);
+  document.getElementById('m-expense').textContent = fmt(te);
+  document.getElementById('m-profit').textContent  = fmt(profit);
+  document.getElementById('m-tax').textContent     = fmt(totalTax);
+  document.getElementById('t-income').textContent    = fmt(ti);
+  document.getElementById('t-expense').textContent   = fmtD(te);
+  document.getElementById('t-aoki').textContent      = fmtD(Math.min(aoki,profit));
+  document.getElementById('t-kiso').textContent      = fmtD(kiso);
+  document.getElementById('t-taxable').textContent   = fmt(taxable);
+  document.getElementById('t-incometax').textContent = fmt(incTax);
+  document.getElementById('t-fukko').textContent     = fmt(fukko);
+  document.getElementById('t-jigyo').textContent     = fmt(jiyoTax);
+  document.getElementById('t-jumin').textContent     = fmt(juminTax);
+  document.getElementById('t-total').textContent     = fmt(totalTax);
+}
+
+function renderAll() {
+  renderCatBadges();
+  renderExpenses();
+  renderIncomes();
+  updateMetrics();
+}
+
+// ── OCR ────────────────────────────────────────────
+async function handleOCR(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const preview = document.getElementById('ocr-preview');
+  const status  = document.getElementById('ocr-status');
+  const resultArea = document.getElementById('ocr-result-area');
+  const errorDiv   = document.getElementById('ocr-error');
+  preview.src = URL.createObjectURL(file); preview.style.display = 'block';
+  status.style.display = 'block'; resultArea.style.display = 'none'; errorDiv.style.display = 'none';
+  const base64 = await new Promise((res,rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = () => rej(new Error('読込エラー'));
+    r.readAsDataURL(file);
+  });
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514', max_tokens: 1000,
+        messages: [{ role:'user', content:[
+          { type:'image', source:{ type:'base64', media_type: file.type||'image/jpeg', data:base64 }},
+          { type:'text', text:'この領収書・レシートから日付・金額・内容をJSONのみで返してください。{"date":"YYYY-MM-DD","amount":数値,"description":"日本語の説明"}' }
+        ]}]
+      })
+    });
+    const data = await resp.json();
+    const text = (data.content||[]).map(c=>c.text||'').join('');
+    let parsed;
+    try { parsed = JSON.parse(text.replace(/```json|```/g,'').trim()); }
+    catch { parsed = {date:null,amount:0,description:'経費'}; }
+    document.getElementById('ocr-date').value   = parsed.date || today;
+    document.getElementById('ocr-amount').value = parsed.amount || 0;
+    document.getElementById('ocr-desc').value   = parsed.description || '';
+    status.style.display = 'none'; resultArea.style.display = 'block';
+    toast('✓ 領収書を読み取りました');
+  } catch {
+    status.style.display = 'none';
+    errorDiv.textContent = '読み取りに失敗しました。もう一度お試しください。';
+    errorDiv.style.display = 'block';
+  }
+  e.target.value = '';
+}
+function addFromOCR() {
+  const date = document.getElementById('ocr-date').value;
+  const amount = parseFloat(document.getElementById('ocr-amount').value)||0;
+  const desc = document.getElementById('ocr-desc').value.trim();
+  if (!desc||amount<=0) { alert('内容と金額を確認してください'); return; }
+  expenses.push({date,desc,category:'',amount});
+  document.getElementById('ocr-result-area').style.display='none';
+  document.getElementById('ocr-preview').style.display='none';
+  renderAll(); toast('✓ 経費に追加しました'); switchTab('expense');
+}
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', ()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e=>{ e.preventDefault(); dz.classList.remove('drag-over'); const f=e.dataTransfer.files[0]; if(f&&f.type.startsWith('image/')) handleOCR({target:{files:[f],value:''}}); });
+
+renderAll();
+</script>
+</body>
+</html>
